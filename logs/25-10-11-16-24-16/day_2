@@ -1,0 +1,64 @@
+
+=== СТАТУС ИГРЫ ===
+
+День: 2
+
+Живых игроков: 7
+
+civilian: 3
+
+mafia: 2
+
+maniac: 1
+
+sheriff: 1
+
+==================
+
+
+id1 send message to mafia  Голосую за убийство: id0
+
+id3 send message to maniac  Убиваю: id4
+
+id4 send message to mafia  Голосую за убийство: id8
+
+id2 send message to sheriff  Убит мафиозо: id1
+
+Игрок id1был убит
+
+Игрок id6был убит
+
+Игрок id4был убит
+
+Игрок id7был убит
+
+Игрок id5был убит
+
+id2 send message to general  Думаю мафия id2 
+
+
+id3 send message to general  Думаю мафия id2 
+
+
+id9 голосует за id9
+
+id9 send message to general  Голосую за id9
+
+id0 голосует за id8
+
+id0 send message to general  Голосую за id8
+
+id8 уже голосовал в этом раунде
+
+=== Этап Голосования ===
+
+id9 (мирный) готов к новому раунду, предыдущий голос: id9
+
+id0 (мирный) готов к новому раунду, предыдущий голос: id8
+
+id5 (мирный) готов к новому раунду, предыдущий голос: id2
+
+id8 (мирный) готов к новому раунду, предыдущий голос: id5
+
+Leader send message to general  Игрок id2 выбыл!
+

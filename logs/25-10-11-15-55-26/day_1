@@ -1,0 +1,75 @@
+
+=== СТАТУС ИГРЫ ===
+
+День: 1
+
+Живых игроков: 10
+
+civilian: 4
+
+doctor: 1
+
+mafia: 3
+
+maniac: 1
+
+sheriff: 1
+
+==================
+
+
+id1 send message to maniac  Убиваю: id8
+
+id4 send message to mafia  Голосую за убийство: id1
+
+id9 send message to doctor  Лечу пациента: id7
+
+id7 send message to mafia  Голосую за убийство: id1
+
+id6 send message to mafia  Голосую за убийство: id9
+
+Leader send message to mafia  НИЧЬЯ! Случайно выбрана жертва: id1
+
+Игрок id1был убит
+
+Игрок id8был убит
+
+id4 send message to general  Думаю мафия id7 
+
+
+id6 send message to general  Думаю мафия id4 
+
+
+id7 send message to general  Думаю мафия id2 
+
+
+id9 send message to general  Думаю мафия id9 
+
+
+id5 send message to general  Думаю мафия id3 
+
+
+id2 голосует за id5)
+
+id2 send message to general  Голосую за id5
+
+id3 голосует за id2)
+
+id3 send message to general  Голосую за id2
+
+id0 голосует за id7)
+
+id0 send message to general  Голосую за id7
+
+=== Этап Голосования ===
+
+id8 (мирный) готов к новому раунду, предыдущий голос: 
+
+id2 (мирный) готов к новому раунду, предыдущий голос: id5
+
+id3 (мирный) готов к новому раунду, предыдущий голос: id2
+
+id0 (мирный) готов к новому раунду, предыдущий голос: id7
+
+Leader send message to general  Игрок id7 выбыл!
+
