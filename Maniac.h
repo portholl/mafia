@@ -55,12 +55,10 @@ private:
         // Собираем список возможных жертв (живые игроки, кроме себя)
         std::vector<std::string> potentialVictims;
         
-        for (const auto& player : *getAllPlayersCharacter()) {
-            if (player && 
-                player->getStatus() != "dead" && 
-                player->getName() != getName()) { // Не убиваем себя
-                potentialVictims.push_back(player->getName());
-            }
+        for (const auto& player : *getAllPlayersCharacter() | std::views::filter([this](const auto& player) {
+            return ((player) && (player->getStatus() != "dead") && (player->getName() != getName()));
+        })) {
+            potentialVictims.push_back(player->getName());
         }
         
         if (potentialVictims.empty()) {
@@ -109,16 +107,9 @@ private:
         
             if (!victim.empty()) {
                 // Проверяем, существует ли такой игрок и жив ли он
-                bool playerExists = false;
-                for (const auto& player : *getAllPlayersCharacter()) {
-                    if (player && 
-                        player->getName() == victim &&
-                        player->getStatus() != "dead" &&
-                        player->getName() != getName()) {
-                        playerExists = true;
-                        break;
-                    }
-                }
+                bool playerExists = std::ranges::any_of(*getAllPlayersCharacter(), [this, victim](const auto& player) {
+                    return ((player) && (player->getName() == victim) && (player->getStatus() != "dead") && (player->getName() != getName()));
+                });
                 
                 if (playerExists) {
                     std::cout << "Выбрана жертва: " << victim << "\n";

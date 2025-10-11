@@ -7,11 +7,46 @@
 #include "Mafia.h"
 #include <vector>
 #include <map>
+#include <ranges>
+#include <concepts>
 #include <random>
 #include <algorithm>
 #include "PeacefulCharacter.h"
 #include "SmartPtr.h"
 #include "Logger.h"
+
+
+template<typename T>
+concept ValidRoles = requires(T obj) {
+    { obj.getAllPlayersCharacter() } -> std::convertible_to<SmartPtr<std::vector<SmartPtr<PlayableCharacter>>>>;
+};
+
+template<typename T>
+concept ValidId = requires(T obj) {
+    { obj.vote("target") } -> std::convertible_to<std::string>;
+};
+
+template<typename T>
+concept ValidStatus = requires(T obj) {
+    { obj.getStatus() } -> std::convertible_to<std::string>;
+    { obj.setStatus("alive") };
+};
+
+template<typename T>
+concept PlayableCharacterConcept =
+    ValidRoles<T> &&
+    ValidId<T> &&
+    ValidStatus<T>;
+
+template<PlayableCharacterConcept T>
+SmartPtr<PlayableCharacter> InitializeSpecialPlayer(std::string name, SmartPtr<std::vector<std::string>> generalChat, SmartPtr<std::vector<std::string>> specialChat, bool IsPerson) {
+    return SmartPtr<PlayableCharacter>(new T(name, generalChat, specialChat, IsPerson));
+}
+
+template<PlayableCharacterConcept T>
+SmartPtr<PlayableCharacter> InitializeNotSpecialPlayer(std::string name, SmartPtr<std::vector<std::string>> generalChat) {
+    return SmartPtr<PlayableCharacter>(new T(name, generalChat));
+}
 
 class LeaderOfGame : public Player {
 private:
@@ -52,17 +87,15 @@ public:
         int mafiaCount = 0;
         int maniacCount = 0;
         int goodMensCount = 0;
-        for (auto& player : *players) {
-            if (!player) continue; 
-            if (player->getStatus() == "alive") {
-                if (player->getRole() == "mafia") {
-                    ++mafiaCount;
-                } else if (player->getRole() == "maniac") {
-                    ++maniacCount;
-                } else {
-                    ++goodMensCount;
-                }
-
+        for (const auto& player : *players | std::views::filter([this](const auto& player) {
+            return ((player) && (player->getStatus() == "alive"));
+        })) {
+            if (player->getRole() == "mafia") {
+                ++mafiaCount;
+            } else if (player->getRole() == "maniac") {
+                ++maniacCount;
+            } else {
+                ++goodMensCount;
             }
         }
 
@@ -86,17 +119,15 @@ public:
         int mafiaCount = 0;
         int maniacCount = 0;
         int goodMensCount = 0;
-        for (auto& player : *players) {
-            if (!player) continue; 
-            if (player->getStatus() == "alive") {
-                if (player->getRole() == "mafia") {
-                    ++mafiaCount;
-                } else if (player->getRole() == "maniac") {
-                    ++maniacCount;
-                } else {
-                    ++goodMensCount;
-                }
-
+        for (const auto& player : *players | std::views::filter([this](const auto& player) {
+            return ((player) && (player->getStatus() == "alive"));
+        })) {
+            if (player->getRole() == "mafia") {
+                ++mafiaCount;
+            } else if (player->getRole() == "maniac") {
+                ++maniacCount;
+            } else {
+                ++goodMensCount;
             }
         }
 
@@ -215,7 +246,7 @@ public:
     void createMafia(const std::string& name, bool IsPerson = false) {
                 std::cout << IsPerson << " - мафия\n";
 
-        auto mafia = SmartPtr<PlayableCharacter>(new Mafia(name, chatBuffers["general"], chatBuffers["mafia"], IsPerson));
+        auto mafia = InitializeSpecialPlayer<Mafia>(name, chatBuffers["general"], chatBuffers["mafia"], IsPerson);
         allPlayers->push_back(mafia);
         mafia->setAllPlayersCharacter(allPlayers);
         std::cout << name << " - мафия\n";
@@ -224,7 +255,7 @@ public:
     void createDoctor(const std::string& name, bool IsPerson = false) {
                 std::cout << IsPerson << " - доктор\n";
 
-        auto doctor = SmartPtr<PlayableCharacter>(new Doctor(name, chatBuffers["general"], chatBuffers["doctor"], IsPerson));
+        auto doctor = InitializeSpecialPlayer<Doctor>(name, chatBuffers["general"], chatBuffers["doctor"], IsPerson);
         allPlayers->push_back(doctor);
         doctor->setAllPlayersCharacter(allPlayers);
         std::cout << name << " - доктор\n";
@@ -232,7 +263,7 @@ public:
     
     void createSheriff(const std::string& name, bool IsPerson  = false) {
         std::cout << IsPerson << " - шериф\n";
-        auto sheriff = SmartPtr<PlayableCharacter>(new Sheriff(name, chatBuffers["general"], chatBuffers["sheriff"], IsPerson));
+        auto sheriff = InitializeSpecialPlayer<Sheriff>(name, chatBuffers["general"], chatBuffers["sheriff"], IsPerson);
         allPlayers->push_back(sheriff);
         sheriff->setAllPlayersCharacter(allPlayers);
         std::cout << name << " - шериф\n";
@@ -240,14 +271,14 @@ public:
     
     void createManiac(const std::string& name,  bool IsPerson = false) {
          std::cout << IsPerson << " - маньяк\n";
-        auto maniac = SmartPtr<PlayableCharacter>(new Maniac(name, chatBuffers["general"], chatBuffers["maniac"], IsPerson));
+        auto maniac = InitializeSpecialPlayer<Maniac>(name, chatBuffers["general"], chatBuffers["maniac"], IsPerson);
         allPlayers->push_back(maniac);
         maniac->setAllPlayersCharacter(allPlayers);
         std::cout << name << " - маньяк\n";
     }
     
     void createCivilian(const std::string& name, bool IsPerson = false) {        
-        auto civilian = SmartPtr<PlayableCharacter>(new PeacefulCharacter(name, chatBuffers["general"]));
+        auto civilian = InitializeNotSpecialPlayer<PeacefulCharacter>(name, chatBuffers["general"]);
         allPlayers->push_back(civilian);
         std::cout << name << " - мирный житель\n";
     }
@@ -313,15 +344,13 @@ public:
     bool killPlayer() {
         std::string victim = countVotes();
         // Находим игрока и меняем статус
-        for (auto player : *allPlayers) {
-            if (!player) continue; 
-            if (player && player->getName() == victim) {
-                player->setStatus("dead");
-                std::cout << "Игрок  " << victim << " выбыл!\n";
-                sendMessage("general", "Игрок " + victim + " выбыл!");
-                return true;
-                
-            }
+        for (auto& player : *allPlayers | std::views::filter([this, victim](const auto& player) {
+            return ((player) && (player && player->getName() == victim));
+        })) {
+            player->setStatus("dead");
+            std::cout << "Игрок  " << victim << " выбыл!\n";
+            sendMessage("general", "Игрок " + victim + " выбыл!");
+            return true;
         }
         
         return false;
@@ -331,29 +360,21 @@ public:
     // Получение списка живых игроков
     std::vector<std::string> getAlivePlayers() const {
         std::vector<std::string> alive;
-        for (auto player : *allPlayers) {
-            if (!player) continue; 
-            if (player && player->getStatus() == "alive") {
-                alive.push_back(player->getName());
-            }
-            else if (player && player->getStatus() == "protected"){
-                player->setStatus("alive");
-                alive.push_back(player->getName());
-            }
+        for (auto& player : *allPlayers | std::views::filter([this](const auto& player) {
+            return ((player) && ((player->getStatus() == "alive") || (player->getStatus() == "protected")));
+        })) {
+            player->setStatus("alive");
+            alive.push_back(player->getName());
         }
         return alive;
     }
     std::vector<std::string> getDeadPlayers() const {
         std::vector<std::string> dead;
-        for (auto player : *allPlayers) {
-            if (!player) continue; 
-            if (player && player->getStatus() == "dead") {
-                dead.push_back(player->getName());
-            }
-            else if (player && player->getStatus() == "wounded"){
-                player->setStatus("dead");
-                dead.push_back(player->getName());
-            }
+        for (auto& player : *allPlayers | std::views::filter([this](const auto& player) {
+            return ((player) && ((player->getStatus() == "dead") || (player->getStatus() == "protected")));
+        })) {
+            player->setStatus("dead");
+            dead.push_back(player->getName());
         }
         return dead;
     }
@@ -361,11 +382,10 @@ public:
     // Получение списка игроков по роли
     std::vector<std::string> getPlayersByRole(const std::string& role) const {
         std::vector<std::string> players;
-        for (auto player : *allPlayers) {
-            if (!player) continue; 
-            if (player && player->getRole() == role) {
-                players.push_back(player->getName());
-            }
+        for (const auto& player : *allPlayers | std::views::filter([this, role](const auto& player) {
+            return ((player) && (player && player->getRole() == role));
+        })) {
+            players.push_back(player->getName());
         }
         return players;
     }
@@ -378,14 +398,11 @@ public:
         std::map<std::string, int> roleCount;
         int aliveCount = 0;
         
-        for (auto player : *allPlayers) {
-            if (!player) continue; 
-            if (player) {
-                if (player->getStatus() == "alive") {
-                    roleCount[player->getRole()]++;
-                    aliveCount++;
-                }
-            }
+        for (auto& player : *allPlayers | std::views::filter([this](const auto& player) {
+            return ((player) && (player->getStatus() == "alive"));
+        })) {
+            roleCount[player->getRole()]++;
+            aliveCount++;
         }
         
         Log("Живых игроков: " + std::to_string(aliveCount)+"\n");
@@ -437,13 +454,12 @@ std::string extractTargetFromMafiaMessage(const std::string& message) {
     content.erase(content.find_last_not_of(" \t") + 1);
     
     // Простой поиск имени игрока в тексте
-    for (auto player : *allPlayers) {
-        if (!player) continue; 
-        if (player && player->getStatus() == "alive" && player->getRole() != "mafia") {
-            std::string playerName = player->getName();
-            if (content.find(playerName) != std::string::npos) {
-                return playerName;
-            }
+    for (auto& player : *allPlayers | std::views::filter([this](const auto& player) {
+        return ((player) && (player->getStatus() == "alive") && (player->getRole() == "mafia"));
+    })) {
+        std::string playerName = player->getName();
+        if (content.find(playerName) != std::string::npos) {
+            return playerName;
         }
     }
     
@@ -497,19 +513,18 @@ std::string executeMafiaKill() {
     }
     
     // Находим игрока и меняем статус
-    for (auto player : *allPlayers) {
-        if (!player) continue; 
-        if (player && player->getName() == victim) {
-            if (player->getStatus() == "protected") {
-                //std::cout << victim << " защищен доктором! Убийство не удалось.\n";
-                player->setStatus("alive"); // Снимаем защиту
-                return victim;
-            } else {
-                player->setStatus("dead");
-                //std::cout << "Мафия убила " << victim << "!\n";
-                //sendMessage("general", "Ночью убили " + victim + "!");
-                return victim;
-            }
+    for (auto& player : *allPlayers | std::views::filter([this, victim](const auto& player) {
+        return ((player) && (player->getName() == victim));
+    })) { 
+        if (player->getStatus() == "protected") {
+            //std::cout << victim << " защищен доктором! Убийство не удалось.\n";
+            player->setStatus("alive"); // Снимаем защиту
+            return victim;
+        } else {
+            player->setStatus("dead");
+            //std::cout << "Мафия убила " << victim << "!\n";
+            //sendMessage("general", "Ночью убили " + victim + "!");
+            return victim;
         }
     }
     
@@ -523,12 +538,11 @@ void sendMafiaTargets() {
     
     // Исключаем мафию из списка целей
     for (const auto& name : alivePlayers) {
-        for (auto player : *allPlayers) {
-            if (!player) continue; 
-            if (player && player->getName() == name && player->getRole() != "mafia") {
-                targets.push_back(name);
-                break;
-            }
+        for (auto& player : *allPlayers | std::views::filter([this, name](const auto& player) {
+            return ((player) && (player->getName() == name) && (player->getRole() != "mafia"));
+        })) {
+            targets.push_back(name);
+            break;
         }
     }
     

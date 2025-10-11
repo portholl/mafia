@@ -96,30 +96,31 @@ int main(int argc, char* argv[]) {
                 Log("Игрок " + i + "был убит" + "\n");
             }
             auto alivePlayersAfterNight = Leader.getAlivePlayers();
-            for (auto&  i: *Leader.getAllPlayers()){
-                if (i->getStatus() != "dead"){
-                    futures.push_back(std::async(std::launch::async, [&]() {
-                        //std::cout << "action " + i->getName() + "\n";
-                        if (i->getRole() == "civilian"){
-                            auto dayAction = i->performSpecialActionCoroutine();
-                            dayAction.handle.resume();
-                        }
-                    }));
+            for (auto&  i: *Leader.getAllPlayers() | std::views::filter([](const auto& i) {
+                return (i->getStatus() != "dead");
+            })) {
+                futures.push_back(std::async(std::launch::async, [&]() {
+                    //std::cout << "action " + i->getName() + "\n";
+                    if (i->getRole() == "civilian"){
+                        auto dayAction = i->performSpecialActionCoroutine();
+                        dayAction.handle.resume();
+                    }
+                }));
+                std::random_device rd;
+                std::mt19937 gen(rd());
+                std::uniform_int_distribution<> dis(0, alivePlayersAfterNight.size() - 1);
+                auto res = alivePlayersAfterNight[dis(gen)];
+                while (res == i->getName()) {
+                    res = alivePlayersAfterNight[dis(gen)];
+                };
+                if (i->getRole() != "civilian") {
+                    i->sendToGeneralChat("Думаю мафия "+ res + " \n");
+                    Leader.addVote(i->getName(), res);
                 }
-                if (i->getStatus() != "dead"){
-                    std::random_device rd;
-                    std::mt19937 gen(rd());
-                    std::uniform_int_distribution<> dis(0, alivePlayersAfterNight.size() - 1);
-                    auto res = alivePlayersAfterNight[dis(gen)];
-                    if (i->getRole() != "civilian") {
-                        i->sendToGeneralChat("Думаю мафия "+ res + " \n");
-                        Leader.addVote(i->getName(), res);
-                    }
-                    else {
-                        Leader.addVote(i->getName(), i->vote(res));
-                    }
+                else {
+                    Leader.addVote(i->getName(), i->vote(res));
+                }
             
-                }
             }
             Log("=== Этап Голосования ===\n");
             Leader.killPlayer();

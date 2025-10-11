@@ -3,6 +3,7 @@
 #include "ActionCoroutine.h"
 #include <random>
 #include <vector>
+#include <ranges>
 
 class Mafia : public PlayableCharacter {
 
@@ -57,14 +58,10 @@ private:
             std::cout << name + ": список игроков пуст или не инициализирован!\n";
             return "";
         }
-        for (const auto& player : *getAllPlayersCharacter()) {
-            if (!player) continue; 
-            if (player && 
-                (player.get() != this) && // Исключаем себя
-                (player->getStatus() == "alive") && // Только живые
-                (player->getRole() != "mafia") ){ // Только не мафия
-                potentialVictims.push_back(player->getName());
-            }
+        for (const auto& player : *getAllPlayersCharacter() | std::views::filter([this](const auto& player) {
+            return ((player) && (player.get() != this) && (player->getStatus() == "alive") && (player->getRole() != "mafia"));
+        })) {
+            potentialVictims.push_back(player->getName());
         }
         if (potentialVictims.empty()) {
             std::cout << name + ": нет подходящих жертв!\n";
@@ -102,17 +99,9 @@ private:
         
             if (!victim.empty()) {
             // Проверяем, существует ли такой игрок
-                bool playerExists = false;
-                for (const auto& player : *getAllPlayersCharacter()) {
-                    if (!player) continue; 
-                    if (player && (player.get() != this) && // Исключаем себя
-                    (player->getName() == victim) &&
-                    (player->getStatus() != "dead") && // Только живые
-                    (player->getRole() != "mafia") ){ // Только не мафия
-                        playerExists = true;
-                        break;
-                    }
-                }
+                bool playerExists = std::ranges::any_of(*getAllPlayersCharacter(), [this, victim](const auto& player) {
+                    return ((player) && (player.get() != this) && (player->getName() == victim) && (player->getStatus() != "dead") && (player->getRole() != "mafia"));                
+                });
                 if (playerExists) {
                     return victim;
                 } else {

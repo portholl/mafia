@@ -3,6 +3,8 @@
 #include "ActionCoroutine.h"
 #include <random>
 #include <vector>
+#include <ranges>
+
 class Sheriff : public PlayableCharacter {
 private:
     std::string lastChecked;
@@ -91,13 +93,12 @@ public:
         if (lastChecked == playerName){
             lastChecked = "";
             hasKilled = true;
-            for (const auto& player : *getAllPlayersCharacter()) {
-                if (!player) continue; 
-                if (player && player->getName() == playerName && player->getStatus() != "protected") {
-                    player->setStatus("wounded");
-                    std::cout << "Шериф " + getName() + " убивает игрока " + playerName + "\n";
-                    return playerName;
-                }
+            for (const auto& player : *getAllPlayersCharacter() | std::views::filter([this, playerName](const auto& player) {
+                return ((player) && (player->getName() == playerName) && (player->getStatus() != "protected"));
+            })) {
+                player->setStatus("wounded");
+                std::cout << "Шериф " + getName() + " убивает игрока " + playerName + "\n";
+                return playerName;
             }            
         }
         else{
@@ -158,11 +159,10 @@ public:
         // Собираем список живых игроков, которых можно проверить
         std::vector<std::string> potentialTargets;
         
-        for (const auto& player : *getAllPlayersCharacter()) {
-            if (!player) continue; 
-            if (player && player->getStatus() != "dead") {
-                potentialTargets.push_back(player->getName());
-            }
+        for (const auto& player : *getAllPlayersCharacter() | std::views::filter([this](const auto& player) {
+            return ((player) && (player->getStatus() != "dead"));
+        })) {
+            potentialTargets.push_back(player->getName());
         }
         
         if (potentialTargets.empty()) {
@@ -174,7 +174,6 @@ public:
         if (RealPlayer()) {
             std::cout << "Выберите игрока для проверки:\n";
             for (auto v : potentialTargets) {
-
                 std::cout << "  " << v << std::endl;
             }
             target = realChooseTarget(potentialTargets, "check");

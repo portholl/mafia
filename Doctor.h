@@ -3,6 +3,7 @@
 #include "ActionCoroutine.h"
 #include <random>
 #include <vector>
+#include <ranges>
 
 class Doctor : public PlayableCharacter {
 private:
@@ -65,12 +66,10 @@ private:
         // Собираем список возможных пациентов (живые игроки, включая себя)
         std::vector<std::string> potentialPatients;
         
-        for (const auto& player : *getAllPlayersCharacter()) {
-            if (!player) continue; 
-            if (player && 
-                (player->getStatus() != "dead") && (player->getName() != lastPatient)) { // Только живые и не предыдущий
-                potentialPatients.push_back(player->getName());
-            }
+        for (const auto& player : *getAllPlayersCharacter() | std::views::filter([this](const auto& player) {
+            return ((player) && (player->getStatus() != "dead") && (player->getName() != lastPatient));
+        })) {
+            potentialPatients.push_back(player->getName());
         }
         
         if (potentialPatients.empty()) {
@@ -103,15 +102,14 @@ private:
         
         std::uniform_int_distribution<> dis(0, potentialPatients.size() - 1);
         std::string patient = potentialPatients[dis(gen)];
-        for (const auto& player : *getAllPlayersCharacter()) {
-            if (!player) continue; 
-            if (player && player->getName() == patient) {
-                player->setStatus("protected");
-                std::cout << name + " случайно выбрал пациента из " << potentialPatients.size() 
-                << " кандидатов: " << patient << "\n";  
-                lastPatient =  patient;                
-                return patient;
-            }
+        for (const auto& player : *getAllPlayersCharacter() | std::views::filter([this, patient](const auto& player) {
+            return ((player) && (player->getName() == patient));
+        })) {
+            player->setStatus("protected");
+            std::cout << name + " случайно выбрал пациента из " << potentialPatients.size() 
+            << " кандидатов: " << patient << "\n";  
+            lastPatient =  patient;                
+            return patient;
         }
         return "";
     }
@@ -128,25 +126,17 @@ private:
         
             if (!patient.empty()) {
                 // Проверяем, существует ли такой игрок и жив ли он
-                bool playerExists = false;
-                for (const auto& player : *getAllPlayersCharacter()) {
-                    if (!player) continue; 
-                    if (player && 
-                        (player->getName() == patient) &&
-                        (player->getStatus() != "dead")&& (player->getName() != lastPatient) ) {
-                        playerExists = true;
-                        break;
-                    }
-                }
+                bool playerExists = std::ranges::any_of(*getAllPlayersCharacter(), [this, patient](const auto& player) {
+                    return ((player) && (player->getName() == patient) && (player->getStatus() != "dead") && (player->getName() != lastPatient));
+                });
                 
                 if (playerExists) {
-                    for (const auto& player : *getAllPlayersCharacter()) {
-                        if (!player) continue; 
-                        if (player && player->getName() == patient) {
-                            player->setStatus("protected");
-                            std::cout << "Выбран пациент: " << patient << "\n";
-                            return patient;
-                        }
+                    for (auto& player : *getAllPlayersCharacter() | std::views::filter([this, patient](const auto& player) {
+                        return ((player) && (player->getName() == patient));
+                    })) {
+                        player->setStatus("protected");
+                        std::cout << "Выбран пациент: " << patient << "\n";
+                        return patient;
                     } 
                 } else if(patient == lastPatient){
                     std::cout << "Игрок '" << patient << "' лечился в прошлый раз. Попробуйте снова.\n";

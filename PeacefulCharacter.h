@@ -1,5 +1,6 @@
 #pragma once
 #include "PlayableCharacter.h"
+#include <ranges>
 
 class PeacefulCharacter : public PlayableCharacter {
 private:
@@ -67,14 +68,9 @@ private:
         // Если ранее уже голосовал за кого-то и этот игрок все еще жив - продолжаем голосовать за него
         if (!lastVote.empty()) {
             // Проверяем, жив ли игрок, за которого голосовали ранее
-            bool lastVoteTargetAlive = false;
-            for (const auto& player : *players) {
-                if (!player) continue; 
-                if (player->getName() == lastVote && player->getStatus() == "alive") {
-                    lastVoteTargetAlive = true;
-                    break;
-                }
-            }
+            bool lastVoteTargetAlive = std::ranges::any_of(*getAllPlayersCharacter(), [this](const auto& player) {
+                return ((player) && (player->getName() == lastVote) && (player->getStatus() == "alive") && (player->getName() != name));
+            });
             
             if (lastVoteTargetAlive) {
                 // Если есть веская причина сменить голос (например, новые доказательства из чата)
@@ -148,8 +144,7 @@ private:
 
         // Собираем статистику упоминаний имен игроков в чате
         for (const auto& message : *generalChat) {
-            for (const auto& player : *players) {
-                if (!player) continue; 
+            for (const auto& player : *players | std::views::filter([](const auto& player) -> bool { return player; })) {
                 std::string playerName = player->getName();
                 // Ищем упоминание имени игрока в сообщении
                 if (message.find(playerName) != std::string::npos) {
@@ -165,12 +160,10 @@ private:
         for (const auto& [playerName, count] : playerMentions) {
             // Проверяем, что игрок жив (не голосуем за мертвых)
             bool isAlive = false;
-            for (const auto& player : *players) {
-                if (!player) continue; 
-                if (player->getName() == playerName && player->getStatus() == "alive") {
-                    isAlive = true;
-                    break;
-                }
+            for (const auto& player : *players | std::views::filter([playerName, this](const auto& player) -> bool { 
+                return ((player) && (player->getName() == playerName) && (player->getStatus() == "alive")&& (player->getName() != name)); 
+            })) {
+                isAlive = true;
             }
             
             if (isAlive && count > maxMentions) {
@@ -192,12 +185,9 @@ private:
         auto generalChat = chatBuffers["general"];
         if (!generalChat) return 0;
 
-        int count = 0;
-        for (const auto& message : *generalChat) {
-            if (message.find(playerName) != std::string::npos) {
-                count++;
-            }
-        }
+        int count = std::ranges::count_if(*generalChat, [playerName](const auto& message) {
+            return (message.find(playerName) != std::string::npos);
+        });
         return count;
     }
 
