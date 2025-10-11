@@ -2,12 +2,14 @@
 #include <iostream>
 #include <memory>
 #include <algorithm>
+#include <mutex>
 
 template<typename T>
 class SmartPtr {
 private:
     T* ptr;
     size_t* refCount;
+    std::mutex mtx;
 
 public:
     // Конструктор по умолчанию
@@ -17,12 +19,16 @@ public:
     explicit SmartPtr(T* rawPtr) : ptr(rawPtr), refCount(new size_t(1)) {};
 
     // Конструктор копирования
-    SmartPtr(const SmartPtr& other) : ptr(other.ptr), refCount(other.refCount) {
+    SmartPtr(const SmartPtr& other) {
+        std::lock_guard<std::mutex> lock(mtx);
+        ptr = other.ptr;
+        refCount = other.refCount;
         ++(*refCount);
     };
 
     // Деструктор
     ~SmartPtr() {
+        std::lock_guard<std::mutex> lock(mtx);
         if (ptr) {
             --(*refCount);
             if (*refCount == 0) {
@@ -38,6 +44,7 @@ public:
             decreaseCount();
             ptr = other.ptr;
             refCount = other.refCount;
+            std::lock_guard<std::mutex> lock(mtx);
             ++(*refCount);
         }
         return *this;
@@ -79,9 +86,18 @@ public:
         return ptr != other.ptr;
     };
 
+    size_t count_count(){
+        return *refCount;
+    };
+
+    operator bool() const {
+        return ptr != nullptr;
+    }
+
 private:
     void decreaseCount() {
         if (ptr) {
+            std::lock_guard<std::mutex> lock(mtx);
             --(*refCount);
             if (*refCount == 0) {
                 delete ptr;
